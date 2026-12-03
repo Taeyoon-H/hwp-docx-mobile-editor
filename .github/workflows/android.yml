@@ -31,6 +31,8 @@ jobs:
         run: ./gradlew --no-daemon :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease
       - name: Check pinned HWP 3, HWP 5 and HWPX samples
         run: python3 tools/check_hwp_samples.py
+      - name: Compile iPhone Java sources for CodeQL
+        run: ./gradlew -p ios --no-daemon classes
       - name: Check release branch or tag against APK version
         if: startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/tags/v')
         run: |
