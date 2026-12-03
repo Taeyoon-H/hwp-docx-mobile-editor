@@ -117,7 +117,8 @@ final class LibraryController extends UITableViewController {
     }
     private void info() {
         StringBuilder notes=new StringBuilder("HWP & DOCX Mobile Editor · MIT\n본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.\n");
-        for(String file:new String[]{"LICENSE","rt-LICENSE.txt","rt-NOTICE.txt","vm-NOTICE.txt","objc-NOTICE.txt","cocoatouch-NOTICE.txt"}) {
+        for(String file:new String[]{"LICENSE","rt-LICENSE.txt","rt-NOTICE.txt","vm-NOTICE.txt","objc-NOTICE.txt","cocoatouch-NOTICE.txt",
+                "OpenJDK-GPL-2.0-with-classpath.txt","rt-source-notices.txt"}) {
             try(InputStream input=getClass().getResourceAsStream("/legal/"+file)) {
                 if(input==null)continue;
                 BufferedReader reader=new BufferedReader(new InputStreamReader(input,"UTF-8"));

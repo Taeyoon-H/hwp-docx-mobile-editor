@@ -8,7 +8,8 @@ public final class SimulatorChecks {
     public static void main(String[] args) throws Exception {
         if(Arrays.asList(args).contains("--verify-documents")) {
             File marker=new File(System.getenv("HOME"),"Documents/checks.txt");
-            try(PrintWriter result=new PrintWriter(marker,"UTF-8")) {
+            File pending=new File(marker.getParentFile(),"checks.pending");
+            try(PrintWriter result=new PrintWriter(pending,"UTF-8")) {
                 try {
                     Map<String,byte[]> hwpx=new LinkedHashMap<>();
                     hwpx.put("mimetype",Fixtures.utf("application/hwp+zip"));
@@ -23,6 +24,7 @@ public final class SimulatorChecks {
                     result.println("HWP HWPX DOCX OK");
                 } catch(Throwable error) { error.printStackTrace(result); }
             }
+            if(!pending.renameTo(marker))throw new IOException("시뮬레이터 검사 결과를 기록할 수 없습니다.");
         }
         MobileEditor.main(args);
     }

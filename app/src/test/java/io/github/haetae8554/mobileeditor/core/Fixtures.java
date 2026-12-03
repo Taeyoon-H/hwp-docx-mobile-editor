@@ -58,6 +58,21 @@ final class Fixtures {
             b.putInt(2048+4*i,i<3?-2:i==3?-3:-1);
         }return b.array();
     }
+    static byte[] longHwp(int count)throws IOException {
+        CompoundFile base=new CompoundFile(hwp(false,0));
+        ByteArrayOutputStream section=new ByteArrayOutputStream();
+        for(int i=0;i<count;i++) {
+            String line="회의록 "+i+"\r";
+            ByteBuffer header=ByteBuffer.allocate(22).order(ByteOrder.LITTLE_ENDIAN);
+            header.putInt(0,line.length()|(i==count-1?0x80000000:0)); header.putShort(12,(short)1);
+            record(section,66,0,header.array());
+            record(section,67,1,line.getBytes(StandardCharsets.UTF_16LE));
+            record(section,68,1,new byte[8]);
+        }
+        ByteArrayOutputStream container=new ByteArrayOutputStream();
+        base.write(container,Collections.singletonMap("BodyText/Section0",section.toByteArray()));
+        return container.toByteArray();
+    }
     private static void record(ByteArrayOutputStream out,int tag,int level,byte[] data)throws IOException {
         ByteBuffer h=ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN);
         h.putInt(tag|level<<10|data.length<<20);out.write(h.array());out.write(data);

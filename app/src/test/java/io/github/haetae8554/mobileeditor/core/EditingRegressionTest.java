@@ -8,6 +8,9 @@ import java.util.*;
 import java.io.*;
 
 public class EditingRegressionTest {
+    @Test public void longBinaryHwpKeepsAllParagraphs() throws Exception {
+        verifyLongRoundTrip(open(longHwp(6000)));
+    }
     @Test public void longDocxKeepsUneditedParagraphs() throws Exception {
         StringBuilder body = new StringBuilder();
         for (int i=0; i<6000; i++) body.append(p("회의록 "+i));
