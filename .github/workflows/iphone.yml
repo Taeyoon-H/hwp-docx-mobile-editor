@@ -1,15 +1,22 @@
 name: iPhone verification
 on:
   push:
+    branches: [main, 'release/**']
     paths: ['ios/**', 'app/src/main/java/**/core/**', '.github/workflows/iphone.yml', 'licenses/ios/**']
   pull_request:
     paths: ['ios/**', 'app/src/main/java/**/core/**', '.github/workflows/iphone.yml', 'licenses/ios/**']
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS simulator host
+        type: choice
+        default: macos-26-intel
+        options: [macos-26-intel, macos-26]
 permissions:
   contents: read
 jobs:
   simulator:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
