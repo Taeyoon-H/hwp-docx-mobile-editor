@@ -29,11 +29,6 @@ public final class DocumentStorage {
             return new Opened(file,name(uri,file.format),uri);
         }
     }
-    public Opened sample() throws IOException {
-        try(InputStream in=app.getAssets().open("guide.docx")) {
-            return new Opened(DocumentFile.open(in),"사용 안내.docx",null);
-        }
-    }
     private String name(Uri uri,String fallback) {
         try(Cursor c=app.getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
             if(c!=null && c.moveToFirst() && c.getString(0)!=null) {

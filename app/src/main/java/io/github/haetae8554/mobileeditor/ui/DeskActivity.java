@@ -13,6 +13,8 @@ import io.github.haetae8554.mobileeditor.R;
 import io.github.haetae8554.mobileeditor.core.DocumentFile;
 import io.github.haetae8554.mobileeditor.storage.DocumentStorage;
 import io.github.haetae8554.mobileeditor.storage.DocumentStorage.Opened;
+import io.github.haetae8554.mobileeditor.storage.RecentDocuments;
+import io.github.haetae8554.mobileeditor.ui.DeskSession.Tab;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -21,6 +23,8 @@ public final class DeskActivity extends Activity {
     private static final int OPEN=10,SAVE=11;
     private DeskSession session;
     private DocumentStorage storage;
+    private RecentDocuments history;
+    private static final String[] FONT_LABELS={"작게","기본","크게","아주 크게"};
     private DeskStyle style;
     private LinearLayout root;
     private ListView list;
@@ -30,7 +34,11 @@ public final class DeskActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         session=(DeskSession)getLastNonConfigurationInstance();
-        if(session==null)session=new DeskSession();
+        if(session==null) {
+            session=new DeskSession();
+            session.font=getSharedPreferences("reading",MODE_PRIVATE).getInt("font",19);
+        }
+        history=new RecentDocuments(this);
         storage=new DocumentStorage(this); style=new DeskStyle(this);
         if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::back);
@@ -42,15 +50,22 @@ public final class DeskActivity extends Activity {
         if(!isChangingConfigurations())session.close(); else session.listener=null;
         super.onDestroy();
     }
-    private void remember() { if(list!=null)session.position=list.getFirstVisiblePosition(); }
+    private void remember() {
+        if(list!=null)session.position=list.getFirstVisiblePosition();
+        if(edit!=null) {
+            session.selectionStart=Math.max(0,edit.getSelectionStart());
+            session.selectionEnd=Math.max(0,edit.getSelectionEnd());
+        }
+    }
     private void render() {
         list=null; edit=null; adapter=null;
-        root=style.column(); root.setBackgroundColor(style.canvas); root.setSaveFromParentEnabled(false);
+        LinearLayout shell=style.column(); shell.setBackgroundColor(style.canvas); shell.setSaveFromParentEnabled(false);
+        root=style.column(); shell.addView(root,new LinearLayout.LayoutParams(-1,0,1));
         // Opt in to edge-to-edge on every supported release and consume system/keyboard insets once.
         if(Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(getWindow().getDecorView().getSystemUiVisibility()
             |View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        root.setOnApplyWindowInsetsListener((v,insets)->{
+        shell.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30) {
                 android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
                 v.setPadding(i.left,i.top,i.right,i.bottom);
@@ -58,36 +73,104 @@ public final class DeskActivity extends Activity {
                 insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             return insets;
         });
-        setContentView(root); root.requestApplyInsets();
+        setContentView(shell); shell.requestApplyInsets();
         if(!session.busy.isEmpty()) {
             root.setGravity(Gravity.CENTER); root.addView(new ProgressBar(this)); style.gap(root,16);
             root.addView(style.heading(session.busy,18));
-        } else if(session.opened==null)home();
+        } else if(session.tab==Tab.HOME)home();
+        else if(session.tab==Tab.SETTINGS)settings();
+        else if(session.opened==null)openPage();
         else if(session.editing>=0)editor();
         else reader();
+        LinearLayout navigation=style.row();
+        style.pad(navigation,12,6); navigation.setBackgroundColor(style.page); shell.addView(navigation);
+        addTab(navigation,Tab.HOME,"메인",R.drawable.ic_home);
+        addTab(navigation,Tab.DOCUMENT,"문서",R.drawable.ic_document);
+        addTab(navigation,Tab.SETTINGS,"설정",R.drawable.ic_settings);
         if(!session.message.isEmpty()) {
             String m=session.message; session.message="";
             new AlertDialog.Builder(this).setMessage(m).setPositiveButton("확인",null).show();
         }
     }
-    private LinearLayout bodyScroll() {
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); root.addView(scroll,-1,-1);
-        LinearLayout col=style.column(); style.pad(col,24,20); scroll.addView(col); return col;
+    private void addTab(LinearLayout bar,Tab tab,String label,int icon) {
+        Button button=style.tab(label,icon,session.tab==tab,()->selectTab(tab));
+        button.setEnabled(session.busy.isEmpty());
+        style.weighted(bar,button);
     }
+    private void selectTab(Tab target) {
+        if(session.tab!=target) {
+            remember();
+            View focus=getCurrentFocus();
+            if(focus instanceof EditText)getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .hideSoftInputFromWindow(focus.getWindowToken(),0);
+            session.tab=target;
+            render();
+        }
+        if(target==Tab.DOCUMENT && session.opened==null)pickOpen();
+    }
+    private Button openButton() { return style.button("문서 열기",true,this::pickOpen); }
     private void home() {
-        LinearLayout page=bodyScroll(), top=style.row(); page.addView(top);
-        ImageView logo=new ImageView(this); logo.setImageResource(R.drawable.ic_book); top.addView(logo,style.dp(42),style.dp(42));
-        style.weighted(top,new Space(this)); top.addView(style.button("앱 정보",false,this::about));
-        style.gap(page,38);
-        TextView title=style.heading("HWP & DOCX\nMobile Editor",40); title.setLetterSpacing(-0.035f);
-        page.addView(title); style.gap(page,12); page.addView(style.text("한글과 워드 문서를 열고, 필요한 문단을 고치세요.",17,style.mutedInk));
-        style.gap(page,32);
-        LinearLayout card=style.column(); style.pad(card,20,23); card.setBackground(style.surface(style.page,20)); page.addView(card);
-        card.addView(style.heading("문서 열기",23)); style.gap(card,6); card.addView(style.text("HWP 5  ·  HWPX  ·  DOCX",15,style.mutedInk));
-        style.gap(card,20); card.addView(style.button("파일 선택",true,this::pickOpen),-1,-2);
-        style.gap(page,14); page.addView(style.button("예제 문서로 사용해 보기",false,()->{
-            DocumentStorage s=storage; session.run("예제를 여는 중",s::sample,"");
-        }),-1,-2);
+        style.header(root,"최근 문서",openButton());
+        List<RecentDocuments.Entry> items=history.list();
+        if(items.isEmpty()) {
+            emptyState("최근에 연 문서가 없습니다","오른쪽 위의 ‘문서 열기’에서 파일을 선택하세요.");
+            return;
+        }
+        LinearLayout content=style.scrollContent(root);
+        for(RecentDocuments.Entry entry:items) {
+            LinearLayout row=style.row(); style.pad(row,16,14);
+            row.setBackground(new android.graphics.drawable.RippleDrawable(getColorStateList(R.color.accent_ripple),
+                    style.surface(style.page,14),null));
+            TextView type=style.heading(entry.format,13);
+            type.setGravity(Gravity.CENTER); type.setTextColor(getColor(R.color.accent));
+            type.setBackground(style.surface(getColor(R.color.accent_surface),9));
+            row.addView(type,style.dp(54),style.dp(42)); style.gap(row,14);
+            LinearLayout details=style.column(); style.weighted(row,details);
+            TextView name=style.heading(entry.name,17); name.setMaxLines(2); name.setEllipsize(TextUtils.TruncateAt.END);
+            details.addView(name);
+            CharSequence when=android.text.format.DateUtils.getRelativeTimeSpanString(entry.openedAt,
+                    System.currentTimeMillis(),android.text.format.DateUtils.MINUTE_IN_MILLIS);
+            details.addView(style.text(when.toString(),13,style.mutedInk));
+            row.setFocusable(true); row.setOnClickListener(v->openSelected(entry.uri,0,true));
+            content.addView(row,-1,-2); style.gap(content,8);
+        }
+    }
+    private void emptyState(String title,String hint) {
+        LinearLayout box=style.column(); box.setGravity(Gravity.CENTER); style.pad(box,24,12);
+        ImageView glyph=new ImageView(this); glyph.setImageResource(R.drawable.ic_document);
+        glyph.setColorFilter(getColor(R.color.accent)); glyph.setBackground(style.surface(getColor(R.color.accent_surface),16));
+        style.pad(glyph,14,14); box.addView(glyph,style.dp(58),style.dp(58));
+        style.gap(box,16); TextView heading=style.heading(title,20); heading.setGravity(Gravity.CENTER); box.addView(heading);
+        style.gap(box,6); TextView helper=style.text(hint,15,style.mutedInk); helper.setGravity(Gravity.CENTER); box.addView(helper);
+        root.addView(box,new LinearLayout.LayoutParams(-1,0,1));
+    }
+    private void openPage() {
+        style.header(root,"문서",openButton());
+        emptyState("열린 문서가 없습니다","HWP, HWPX 또는 DOCX 파일을 선택하세요.");
+    }
+    private void settings() {
+        style.header(root,"설정",null);
+        LinearLayout content=style.scrollContent(root);
+        content.addView(style.heading("읽기",17)); style.gap(content,8);
+        content.addView(style.button(getString(R.string.font_setting,FONT_LABELS[(session.font-16)/3]),
+                false,this::chooseFont),-1,-2);
+        style.gap(content,24); content.addView(style.heading("기록",17)); style.gap(content,8);
+        Button clear=style.button("최근 문서 기록 지우기",false,()->new AlertDialog.Builder(this)
+                .setMessage("최근 문서 목록과 다시 열기 권한을 지울까요?")
+                .setNegativeButton("취소",null).setPositiveButton("지우기",(d,w)->{history.clear(); render();}).show());
+        clear.setEnabled(!history.list().isEmpty()); if(!clear.isEnabled())clear.setAlpha(.55f);
+        content.addView(clear,-1,-2);
+        style.gap(content,24); content.addView(style.heading("정보",17)); style.gap(content,8);
+        content.addView(style.button("앱 정보",false,this::about),-1,-2);
+        style.gap(content,8); content.addView(style.button("오픈소스 라이선스",false,this::licenses),-1,-2);
+    }
+    private void chooseFont() {
+        new AlertDialog.Builder(this).setTitle("읽기 글자 크기")
+            .setSingleChoiceItems(FONT_LABELS,(session.font-16)/3,(d,i)->{
+                remember(); session.font=16+3*i;
+                getSharedPreferences("reading",MODE_PRIVATE).edit().putInt("font",session.font).apply();
+                d.dismiss(); render();
+            }).show();
     }
     private void reader() {
         LinearLayout top=style.row(); style.pad(top,16,10); root.addView(top);
@@ -138,10 +221,8 @@ public final class DeskActivity extends Activity {
         for(int i=0;i<items.length;i++)menu.getMenu().add(0,i,0,items[i]);
         menu.setOnMenuItemClickListener(item->{
             switch(item.getItemId()) {
-                case 0: new AlertDialog.Builder(this).setTitle("읽기 글자 크기")
-                    .setSingleChoiceItems(new String[]{"작게","기본","크게","아주 크게"},(session.font-16)/3,(d,i)->{
-                        remember(); session.font=16+3*i; d.dismiss(); render();}).show(); break;
-                case 1: confirmDiscard(this::pickOpen); break;
+                case 0: chooseFont(); break;
+                case 1: pickOpen(); break;
                 case 2: confirmDiscard(this::closeDoc); break;
                 default: about();
             }
@@ -149,8 +230,9 @@ public final class DeskActivity extends Activity {
         }); menu.show();
     }
     private void beginEdit(int i) {
-        remember(); session.editing=i; session.draft=session.opened.document.text(i); render();
-        edit.requestFocus(); edit.setSelection(edit.length());
+        remember(); session.editing=i; session.draft=session.opened.document.text(i);
+        session.selectionStart=session.selectionEnd=session.draft.length(); render();
+        edit.requestFocus();
         edit.post(()->{if(edit!=null)getSystemService(android.view.inputmethod.InputMethodManager.class)
             .showSoftInput(edit,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);});
     }
@@ -171,7 +253,9 @@ public final class DeskActivity extends Activity {
                 String plain=src.subSequence(start,end).toString(); String clean=plain.replaceAll("[\\r\\n\\t]+"," ");
                 return clean.equals(plain)?null:clean;
             }});
-        edit.setText(session.draft); edit.setSaveEnabled(false); watch(edit,()->session.draft=edit.getText().toString());
+        edit.setText(session.draft); edit.setSaveEnabled(false);
+        edit.setSelection(Math.min(session.selectionStart,edit.length()),Math.min(session.selectionEnd,edit.length()));
+        EditText field=edit; watch(field,()->session.draft=field.getText().toString());
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1); lp.setMargins(style.dp(16),style.dp(6),style.dp(16),style.dp(12));
         root.addView(edit,lp);
     }
@@ -211,26 +295,48 @@ public final class DeskActivity extends Activity {
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
         if(result!=RESULT_OK || data==null || data.getData()==null)return;
-        Uri uri=data.getData(); DocumentStorage s=storage;
-        if(code==OPEN)session.run("본문을 여는 중",()->s.open(uri),"");
+        Uri uri=data.getData(); DocumentStorage s=storage; RecentDocuments recents=history;
+        int flags=data.getFlags();
+        if(code==OPEN)openSelected(uri,flags,false);
         if(code==SAVE && session.opened!=null) {
             Opened source=session.opened;
-            session.run("복사본을 저장하는 중",()->s.save(source,uri),"복사본을 저장하고 내용을 확인했습니다.");
+            session.run("복사본을 저장하는 중",()->{
+                Opened copy=s.save(source,uri); recents.remember(copy,flags); return copy;
+            },"복사본을 저장하고 내용을 확인했습니다.");
         }
     }
+    private void openSelected(Uri uri,int flags,boolean fromHistory) {
+        if(session.opened!=null && uri.equals(session.opened.uri)) {
+            history.remember(session.opened,flags); selectTab(Tab.DOCUMENT); return;
+        }
+        DocumentStorage documents=storage; RecentDocuments recents=history;
+        confirmDiscard(()->session.run("본문을 여는 중",()->{
+            Opened file;
+            try { file=documents.open(uri); }
+            catch(FileNotFoundException|SecurityException e) {
+                if(fromHistory)throw new IOException("파일이 이동했거나 접근 권한이 만료되었습니다. ‘문서 열기’에서 다시 선택하세요.",e);
+                throw e;
+            }
+            recents.remember(file,flags); return file;
+        },""));
+    }
     private void confirmDiscard(Runnable next) {
-        if(session.opened!=null && session.opened.document.dirty())
+        if(session.opened!=null && (session.opened.document.dirty() ||
+                (session.editing>=0 && !session.draft.equals(session.opened.document.text(session.editing)))))
             new AlertDialog.Builder(this).setMessage("저장하지 않은 변경사항이 있습니다. 계속할까요?")
                 .setNegativeButton("돌아가기",null).setPositiveButton("계속",(d,w)->next.run()).show();
         else next.run();
     }
-    private void closeDoc(){session.opened=null; session.query=""; session.searching=false; session.position=0; render();}
+    private void closeDoc(){
+        session.opened=null; session.editing=-1; session.draft=""; session.query="";
+        session.searching=false; session.position=0; session.tab=Tab.HOME; render();
+    }
     private void back(){
         if(!session.busy.isEmpty())return;
-        if(session.editing>=0)cancelEdit();
-        else if(session.searching){session.searching=false; session.query=""; render();}
-        else if(session.opened!=null)confirmDiscard(this::closeDoc);
-        else finish();
+        if(session.tab==Tab.DOCUMENT && session.editing>=0)cancelEdit();
+        else if(session.tab==Tab.DOCUMENT && session.searching){session.searching=false; session.query=""; render();}
+        else if(session.tab!=Tab.HOME)selectTab(Tab.HOME);
+        else confirmDiscard(this::finish);
     }
     // Android 13+ uses the platform dispatcher registered in onCreate. This handles API 26–32.
     @android.annotation.SuppressLint("GestureBackNavigation")

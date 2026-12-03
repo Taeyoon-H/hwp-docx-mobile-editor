@@ -8,9 +8,11 @@ import java.util.concurrent.*;
 
 /** Retained across configuration changes. Workers never retain an Activity. */
 final class DeskSession {
+    enum Tab { HOME, DOCUMENT, SETTINGS }
+    Tab tab=Tab.HOME;
     Opened opened;
     String busy="",message="",query="",draft="";
-    int editing=-1, position, font=19;
+    int editing=-1, position, font=19, selectionStart, selectionEnd;
     boolean searching;
     Runnable listener;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -21,7 +23,7 @@ final class DeskSession {
         io.execute(()->{
             try {
                 Opened result=work.call();
-                main.post(()->{opened=result; editing=-1; query=""; searching=false; position=0; complete(success);});
+                main.post(()->{opened=result; tab=Tab.DOCUMENT; editing=-1; draft=""; query=""; searching=false; position=0; complete(success);});
             } catch(Exception e) {
                 String reason=e instanceof IOException?e.getMessage():null;
                 main.post(()->complete(reason==null?"파일 작업에 실패했습니다. 위치와 접근 권한을 확인해 주세요.":reason));

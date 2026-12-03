@@ -2,6 +2,7 @@ package io.github.haetae8554.mobileeditor.ui;
 
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
@@ -41,6 +42,31 @@ final class DeskStyle {
         b.setOnClickListener(v->action.run()); return b;
     }
     LinearLayout column() { LinearLayout l=new LinearLayout(context); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    Button tab(String label,int icon,boolean selected,Runnable action) {
+        Button tab=button(label,false,action);
+        int color=selected?accent:mutedInk;
+        Drawable glyph=context.getDrawable(icon).mutate();
+        glyph.setTint(color);
+        tab.setCompoundDrawablesWithIntrinsicBounds(null,glyph,null,null);
+        tab.setCompoundDrawablePadding(dp(2)); tab.setTextSize(13);
+        tab.setTextColor(color); tab.setSelected(selected);
+        tab.setTypeface(Typeface.create(selected?"sans-serif-medium":"sans-serif",Typeface.NORMAL));
+        tab.setBackground(new android.graphics.drawable.RippleDrawable(
+                context.getColorStateList(R.color.accent_ripple),surface(selected?accentSurface:page,12),null));
+        pad(tab,4,7);
+        return tab;
+    }
+    void header(LinearLayout body,String title,Button action) {
+        LinearLayout bar=row(); pad(bar,20,12); body.addView(bar);
+        weighted(bar,heading(title,26));
+        if(action!=null) { gap(bar,8); bar.addView(action); }
+    }
+    LinearLayout scrollContent(LinearLayout body) {
+        ScrollView scroller=new ScrollView(context);
+        body.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout col=column(); pad(col,18,6); scroller.addView(col);
+        return col;
+    }
     LinearLayout row() { LinearLayout l=new LinearLayout(context); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
     void pad(View v,int x,int y) { v.setPadding(dp(x),dp(y),dp(x),dp(y)); }
     void gap(LinearLayout l,int size) {

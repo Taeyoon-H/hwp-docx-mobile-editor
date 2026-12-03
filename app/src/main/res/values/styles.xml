@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">HWP &amp; DOCX Mobile Editor</string>
+    <string name="font_setting">읽기 글자 크기 · %1$s</string>
     <string name="reading_status">%1$s  ·  %2$s%3$s</string>
     <string name="block_count">%1$d개 본문 구간</string>
     <string name="match_count">검색 결과 %1$d개</string>
