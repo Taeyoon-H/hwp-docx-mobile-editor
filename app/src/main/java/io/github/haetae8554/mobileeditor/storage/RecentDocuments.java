@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import org.json.JSONArray;
 import org.json.JSONException;
 import java.util.ArrayList;
@@ -66,12 +67,25 @@ public final class RecentDocuments {
             entries.removeIf(e -> e.uri.equals(file.uri));
             entries.add(0, new Entry(file.uri, file.name, file.document.format, System.currentTimeMillis()));
             if (entries.size() > LIMIT) release(entries.remove(entries.size() - 1).uri);
-            JSONArray data = new JSONArray();
-            for (Entry e : entries) {
-                data.put(new JSONArray().put(e.uri.toString()).put(e.name).put(e.format).put(e.openedAt));
-            }
-            preferences.edit().putString(KEY, data.toString()).apply();
+            write(entries);
         }
+    }
+
+    void removeTree(Uri tree) {
+        synchronized (LOCK) {
+            List<Entry> entries = list();
+            String rootId = DocumentsContract.getTreeDocumentId(tree);
+            if (entries.removeIf(entry -> DocumentsContract.isTreeUri(entry.uri)
+                    && tree.getAuthority().equals(entry.uri.getAuthority())
+                    && rootId.equals(DocumentsContract.getTreeDocumentId(entry.uri)))) write(entries);
+        }
+    }
+
+    private void write(List<Entry> entries) {
+        JSONArray data = new JSONArray();
+        for (Entry e : entries)
+            data.put(new JSONArray().put(e.uri.toString()).put(e.name).put(e.format).put(e.openedAt));
+        preferences.edit().putString(KEY, data.toString()).apply();
     }
 
     public void clear() {
@@ -82,6 +96,7 @@ public final class RecentDocuments {
     }
 
     private void release(Uri uri) {
+        if (DocumentsContract.isTreeUri(uri)) return;
         try { resolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
         catch (SecurityException ignored) { /* No durable grant, or the provider already revoked it. */ }
     }

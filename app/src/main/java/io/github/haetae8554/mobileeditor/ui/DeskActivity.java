@@ -20,7 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class DeskActivity extends Activity {
-    private static final int OPEN=10,SAVE=11;
+    private static final int OPEN=10,SAVE=11,LINK_FOLDER=12;
     private DeskSession session;
     private DocumentStorage storage;
     private RecentDocuments history;
@@ -35,7 +35,7 @@ public final class DeskActivity extends Activity {
         super.onCreate(state);
         session=(DeskSession)getLastNonConfigurationInstance();
         if(session==null) {
-            session=new DeskSession();
+            session=new DeskSession(getApplicationContext());
             session.font=getSharedPreferences("reading",MODE_PRIVATE).getInt("font",19);
         }
         history=new RecentDocuments(this);
@@ -110,7 +110,13 @@ public final class DeskActivity extends Activity {
     }
     private Button openButton() { return style.button("문서 열기",true,this::pickOpen); }
     private void home() {
-        style.header(root,"최근 문서",openButton());
+        style.header(root,"문서 보관함",openButton());
+        LinearLayout modes=style.row(); style.pad(modes,18,4); root.addView(modes);
+        addViewMode(modes,"최근 문서",false); style.gap(modes,8); addViewMode(modes,"폴더별 보기",true);
+        if(session.byFolder) {
+            new FolderPane(style,session.folders,this::pickFolder,uri->openSelected(uri,0,true)).show(root);
+            return;
+        }
         List<RecentDocuments.Entry> items=history.list();
         if(items.isEmpty()) {
             emptyState("최근에 연 문서가 없습니다","오른쪽 위의 ‘문서 열기’에서 파일을 선택하세요.");
@@ -134,6 +140,12 @@ public final class DeskActivity extends Activity {
             row.setFocusable(true); row.setOnClickListener(v->openSelected(entry.uri,0,true));
             content.addView(row,-1,-2); style.gap(content,8);
         }
+    }
+    private void addViewMode(LinearLayout row,String name,boolean folders) {
+        boolean selected=session.byFolder==folders;
+        Button button=style.button(name,selected,()->{session.byFolder=folders; render();});
+        button.setSelected(selected);
+        style.weighted(row,button);
     }
     private void emptyState(String title,String hint) {
         LinearLayout box=style.column(); box.setGravity(Gravity.CENTER); style.pad(box,24,12);
@@ -280,6 +292,10 @@ public final class DeskActivity extends Activity {
             .setNegativeButton("계속 편집",null).setPositiveButton("수정 취소",(d,w)->finishEdit()).show();
     }
     private void pickOpen() { launch(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),OPEN); }
+    private void pickFolder() {
+        launch(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),LINK_FOLDER);
+    }
     private void pickSave() {
         remember(); String format=session.opened.document.format.toLowerCase(Locale.ROOT);
         String name=session.opened.name.replaceFirst("(?i)\\.(hwp|hwpx|docx)$","");
@@ -297,6 +313,10 @@ public final class DeskActivity extends Activity {
         if(result!=RESULT_OK || data==null || data.getData()==null)return;
         Uri uri=data.getData(); DocumentStorage s=storage; RecentDocuments recents=history;
         int flags=data.getFlags();
+        if(code==LINK_FOLDER) {
+            session.byFolder=true;
+            session.folders.link(uri,flags);
+        }
         if(code==OPEN)openSelected(uri,flags,false);
         if(code==SAVE && session.opened!=null) {
             Opened source=session.opened;
@@ -336,6 +356,7 @@ public final class DeskActivity extends Activity {
         if(session.tab==Tab.DOCUMENT && session.editing>=0)cancelEdit();
         else if(session.tab==Tab.DOCUMENT && session.searching){session.searching=false; session.query=""; render();}
         else if(session.tab!=Tab.HOME)selectTab(Tab.HOME);
+        else if(session.byFolder && !session.folders.path.isEmpty())session.folders.up();
         else confirmDiscard(this::finish);
     }
     // Android 13+ uses the platform dispatcher registered in onCreate. This handles API 26–32.
