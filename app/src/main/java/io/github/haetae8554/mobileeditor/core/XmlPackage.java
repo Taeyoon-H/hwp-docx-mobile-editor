@@ -7,9 +7,6 @@ import java.nio.charset.CharacterCodingException;
 import java.util.*;
 import java.util.zip.*;
 import javax.xml.parsers.*;
-import javax.xml.transform.*;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
 import org.w3c.dom.*;
 import org.xml.sax.*;
 import org.xml.sax.helpers.DefaultHandler;
@@ -212,12 +209,9 @@ final class XmlPackage extends DocumentFile {
                 }
             }
             ByteArrayOutputStream out=new ByteArrayOutputStream();
-            Transformer transformer=TransformerFactory.newInstance().newTransformer();
-            transformer.setOutputProperty(OutputKeys.ENCODING,"UTF-8");
-            transformer.transform(new DOMSource(part.xml),new StreamResult(new Limits.Capped(out,Limits.PART)));
+            XmlOutput.write(part.xml,new Limits.Capped(out,Limits.PART));
             return out.toByteArray();
-        } catch (TransformerException e) { throw new IOException("XML 저장에 실패했습니다.",e); }
-        finally { for (Map.Entry<Node,String> e:restore.entrySet()) e.getKey().setNodeValue(e.getValue()); }
+        } finally { for (Map.Entry<Node,String> e:restore.entrySet()) e.getKey().setNodeValue(e.getValue()); }
     }
     @Override public void write(OutputStream out) throws IOException {
         try (ZipOutputStream zip=new ZipOutputStream(new Limits.Capped(out,Limits.FILE))) {

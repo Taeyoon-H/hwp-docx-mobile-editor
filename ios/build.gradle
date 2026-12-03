@@ -1,0 +1,36 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'com.mobidevelop.robovm:robovm-gradle-plugin:3.0.1' }
+}
+apply plugin: 'java'
+apply plugin: 'robovm'
+repositories { mavenCentral() }
+dependencies {
+    implementation 'com.mobidevelop.robovm:robovm-rt:3.0.1'
+    implementation 'com.mobidevelop.robovm:robovm-cocoatouch:3.0.1'
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+sourceSets.main.java {
+    srcDirs 'src/main/java', '../app/src/main/java'
+    include 'io/github/taeyoonh/editor/ios/**', 'io/github/haetae8554/mobileeditor/core/**'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+processResources {
+    from('../licenses/ios') { into 'legal' }
+    from('../LICENSE') { into 'legal' }
+}
+robovm {
+    archs = project.findProperty('iosArch') ?: 'arm64'
+    iosSkipSigning = project.hasProperty('simulator')
+}
+tasks.named('robovmInstall') { dependsOn classes }
+if (project.hasProperty('smoke')) {
+    ext.mainClassName = 'io.github.haetae8554.mobileeditor.core.SimulatorChecks'
+    sourceSets.main.java {
+        srcDirs 'src/simulator/java', '../app/src/test/java/io/github/haetae8554/mobileeditor/core'
+        include 'Fixtures.java'
+    }
+}
