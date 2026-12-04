@@ -23,7 +23,7 @@ processResources {
     from('../LICENSE') { into 'legal' }
 }
 robovm {
-    installDir = layout.buildDirectory.dir('iphone').get().asFile.absolutePath
+    installDir = layout.buildDirectory.dir('iphone/MobileEditor.app').get().asFile.absolutePath
     archs = project.findProperty('iosArch') ?: 'arm64'
     iosSkipSigning = project.hasProperty('simulator')
 }

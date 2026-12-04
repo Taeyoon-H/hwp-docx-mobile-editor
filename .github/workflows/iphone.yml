@@ -24,11 +24,6 @@ jobs:
           persist-credentials: false
       - name: Verify wrapper
         run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | shasum -a 256 -c -
-      - name: Start iPhone simulator
-        run: |
-          device=$(xcrun simctl list devices available -j | jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          echo "DEVICE=$device" >> "$GITHUB_ENV"
-          if ! xcrun simctl list devices booted | grep -Fq "$device"; then xcrun simctl boot "$device"; fi
       - name: Build iPhone simulator application
         run: |
           export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
@@ -37,21 +32,27 @@ jobs:
           ./gradlew -p ios --no-daemon robovmInstall -Psimulator -Psmoke -PiosArch="$(uname -m)-simulator"
       - name: Launch editor on iPhone
         run: |
-          device="$DEVICE"
-          app=$(find ios/build/iphone -type d -name '*.app' -print -quit)
-          test -f "$app/Info.plist"
+          app=ios/build/iphone/MobileEditor.app
+          test -x "$app/MobileEditor"
+          /usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist"
+          codesign --force --sign - "$app"
+          device=$(xcrun simctl list devices available -j | jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          if ! xcrun simctl list devices booted | grep -Fq "$device"; then xcrun simctl boot "$device"; fi
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           bundle=io.github.taeyoon-h.hwp-docx-mobile-editor
-          result=$(xcrun simctl launch "$device" "$bundle" --verify-documents)
+          result=$(xcrun simctl launch --stdout="$RUNNER_TEMP/editor.out" --stderr="$RUNNER_TEMP/editor.err" "$device" "$bundle" --verify-documents)
           pid=${result##* }
           data=$(xcrun simctl get_app_container "$device" "$bundle" data)
           for i in {1..30}; do [[ -e "$data/Documents/checks.txt" ]] && break; sleep 2; done
           cat "$data/Documents/checks.txt"
           grep -Fx 'HWP HWPX DOCX OK' "$data/Documents/checks.txt"
+          sleep 4
           kill -0 "$pid"
       - name: Show simulator diagnostics on failure
         if: failure() && env.DEVICE != ''
         run: |
-          find ios/build -name '*.app' -type d -print 2>/dev/null || true
+          ls -l ios/build/iphone/MobileEditor.app || true
+          tail -80 "$RUNNER_TEMP/editor.out" "$RUNNER_TEMP/editor.err" 2>/dev/null || true
           xcrun simctl spawn "$DEVICE" log show --last 3m --style compact --predicate 'process == "MobileEditor"' | tail -80 || true

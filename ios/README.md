@@ -14,7 +14,8 @@ Apple Silicon Mac에 Xcode 26 이상과 iPhone 시뮬레이터를 설치한 뒤 
 
 ```sh
 ./gradlew -p ios robovmInstall -Psimulator -PiosArch=arm64-simulator
-app=$(find ios/build/iphone -type d -name '*.app' -print -quit)
+app=ios/build/iphone/MobileEditor.app
+codesign --force --sign - "$app"
 xcrun simctl install booted "$app"
 xcrun simctl launch booted io.github.taeyoon-h.hwp-docx-mobile-editor
 ```
