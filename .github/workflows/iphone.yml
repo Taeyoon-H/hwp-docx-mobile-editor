@@ -24,6 +24,11 @@ jobs:
           persist-credentials: false
       - name: Verify wrapper
         run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | shasum -a 256 -c -
+      - name: Start iPhone simulator
+        run: |
+          device=$(xcrun simctl list devices available -j | jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          if ! xcrun simctl list devices booted | grep -Fq "$device"; then xcrun simctl boot "$device"; fi
       - name: Build iPhone simulator application
         run: |
           export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
@@ -32,10 +37,10 @@ jobs:
           ./gradlew -p ios --no-daemon robovmInstall -Psimulator -Psmoke -PiosArch="$(uname -m)-simulator"
       - name: Launch editor on iPhone
         run: |
-          device=$(xcrun simctl list devices available -j | jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          if ! xcrun simctl list devices booted | grep -Fq "$device"; then xcrun simctl boot "$device"; fi
+          device="$DEVICE"
+          app=$(find ios/build/iphone -type d -name '*.app' -print -quit)
+          test -f "$app/Info.plist"
           xcrun simctl bootstatus "$device" -b
-          app=$(find ios/build/robovm -name '*.app' -type d -print -quit)
           xcrun simctl install "$device" "$app"
           bundle=io.github.taeyoon-h.hwp-docx-mobile-editor
           result=$(xcrun simctl launch "$device" "$bundle" --verify-documents)
@@ -45,3 +50,8 @@ jobs:
           cat "$data/Documents/checks.txt"
           grep -Fx 'HWP HWPX DOCX OK' "$data/Documents/checks.txt"
           kill -0 "$pid"
+      - name: Show simulator diagnostics on failure
+        if: failure() && env.DEVICE != ''
+        run: |
+          find ios/build -name '*.app' -type d -print 2>/dev/null || true
+          xcrun simctl spawn "$DEVICE" log show --last 3m --style compact --predicate 'process == "MobileEditor"' | tail -80 || true

@@ -10,11 +10,11 @@ Java로 작성한 UIKit 화면과 Android의 문서 엔진을 함께 컴파일�
 ./gradlew -p ios classes
 ```
 
-Apple Silicon Mac에 Xcode 26 이상과 iPhone 시뮬레이터를 설치한 뒤 아래 명령으로 시뮬레이터용 앱을 만듭니다. `ios/build/robovm` 아래의 `.app`을 부팅된 시뮬레이터에 설치합니다.
+Apple Silicon Mac에 Xcode 26 이상과 iPhone 시뮬레이터를 설치한 뒤 아래 명령으로 시뮬레이터용 앱을 만듭니다. `ios/build/iphone` 아래의 `.app`을 부팅된 시뮬레이터에 설치합니다.
 
 ```sh
 ./gradlew -p ios robovmInstall -Psimulator -PiosArch=arm64-simulator
-app=$(find ios/build/robovm -type d -name '*.app' -print -quit)
+app=$(find ios/build/iphone -type d -name '*.app' -print -quit)
 xcrun simctl install booted "$app"
 xcrun simctl launch booted io.github.taeyoon-h.hwp-docx-mobile-editor
 ```
