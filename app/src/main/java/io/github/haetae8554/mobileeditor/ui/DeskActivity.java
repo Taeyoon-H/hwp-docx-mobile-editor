@@ -231,15 +231,39 @@ public final class DeskActivity extends Activity {
         PopupMenu menu=new PopupMenu(this,anchor);
         String[] items={"글자 크기","다른 문서 열기","문서 닫기","앱 정보"};
         for(int i=0;i<items.length;i++)menu.getMenu().add(0,i,0,items[i]);
+        DocumentFile doc=session.opened.document;
+        menu.getMenu().add(0,4,0,"실행 취소").setEnabled(doc.canUndo());
+        menu.getMenu().add(0,5,0,"다시 실행").setEnabled(doc.canRedo());
+        menu.getMenu().add(0,6,0,"문단으로 이동");
         menu.setOnMenuItemClickListener(item->{
             switch(item.getItemId()) {
                 case 0: chooseFont(); break;
                 case 1: pickOpen(); break;
                 case 2: confirmDiscard(this::closeDoc); break;
+                case 4: jumpTo(doc.undo()); break;
+                case 5: jumpTo(doc.redo()); break;
+                case 6: chooseParagraph(); break;
                 default: about();
             }
             return true;
         }); menu.show();
+    }
+    private void jumpTo(int index) {
+        session.searching=false; session.query=""; session.position=index; render();
+    }
+    private void chooseParagraph() {
+        int count=session.opened.document.size();
+        EditText input=new EditText(this); input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); input.setHint("1 – "+count);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("문단으로 이동").setView(input)
+                .setNegativeButton("취소",null).setPositiveButton("이동",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int value=0;
+            try { value=Integer.parseInt(input.getText().toString().trim()); } catch(NumberFormatException ignored) {}
+            if(value<1 || value>count) { input.setError("1부터 "+count+"까지 입력하세요."); return; }
+            dialog.dismiss(); jumpTo(value-1);
+        }));
+        dialog.show();
     }
     private void beginEdit(int i) {
         remember(); session.editing=i; session.draft=session.opened.document.text(i);

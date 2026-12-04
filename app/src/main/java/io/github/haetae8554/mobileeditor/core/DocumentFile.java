@@ -10,10 +10,21 @@ public abstract class DocumentFile {
     private final List<String> originals = new ArrayList<>();
     private final Map<Integer,String> changes = new HashMap<>();
     private int characters;
+    private final Deque<Revision> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
+    private static final class Revision {
+        final int block;
+        final String before, after;
+        Revision(int block, String before, String after) {
+            this.block=block; this.before=before; this.after=after;
+        }
+    }
     DocumentFile(String format) { this.format=format; }
     public static DocumentFile open(InputStream in) throws IOException {
         byte[] data=Limits.read(in,Limits.FILE);
         Limits.check(data.length>=8);
+        if (new String(data,0,Math.min(24,data.length),java.nio.charset.StandardCharsets.US_ASCII)
+                .startsWith("HWP Document File V3."))
+            throw new IOException("HWP 3.x 문서입니다. 한글에서 HWP 5 또는 HWPX로 다시 저장한 뒤 열어 주세요.");
         DocumentFile file;
         if (data[0]=='P' && data[1]=='K') file=new XmlPackage(data);
         else file=new HwpDocument(data);
@@ -30,6 +41,8 @@ public abstract class DocumentFile {
     public final boolean dirty() { return !changes.isEmpty(); }
     final boolean changed(int i) { return changes.containsKey(i); }
     public final void edit(int i,String value) throws IOException {
+        String old=text(i);
+        if(old.equals(value))return;
         int updated=characters+value.length()-text(i).length();
         Limits.check(value.length()<=BLOCK_LIMIT && updated<=600000);
         for (int p=0;p<value.length();) {
@@ -37,8 +50,24 @@ public abstract class DocumentFile {
             Limits.check(cp>=32 && !(cp>=0xd800 && cp<=0xdfff) && cp!=0xfffe && cp!=0xffff);
             p+=Character.charCount(cp);
         }
-        characters=updated;
+        undo.addLast(new Revision(i,old,value));
+        if(undo.size()>20)undo.removeFirst();
+        redo.clear();
+        replace(i,value);
+    }
+    private void replace(int i,String value) {
+        characters+=value.length()-text(i).length();
         if (value.equals(originals.get(i))) changes.remove(i); else changes.put(i,value);
+    }
+    public final boolean canUndo() { return !undo.isEmpty(); }
+    public final boolean canRedo() { return !redo.isEmpty(); }
+    public final int undo() {
+        Revision step=undo.removeLast();
+        replace(step.block,step.before); redo.addLast(step); return step.block;
+    }
+    public final int redo() {
+        Revision step=redo.removeLast();
+        replace(step.block,step.after); undo.addLast(step); return step.block;
     }
     public abstract void write(OutputStream out) throws IOException;
     /** Maps old formatting/control offsets across a single contiguous replacement. */

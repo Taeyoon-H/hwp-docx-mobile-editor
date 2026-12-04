@@ -1,6 +1,6 @@
 /.local/
 /dist/
-/.gradle/
+**/.gradle/
 **/build/
 /local.properties
 /.idea/

@@ -6,7 +6,11 @@
 
 릴리스의 `releaseRuntimeClasspath`에는 외부 Maven 라이브러리가 없습니다. 앱은 단말에 설치된 Android의 Java, XML, 압축, UI 및 파일 선택기 API를 호출합니다. 한컴·Microsoft의 SDK, 상용 글꼴, 외부 아이콘, 광고 SDK는 APK에 포함되지 않습니다.
 
-## 문서 형식
+## iPhone 개발판의 런타임
+
+iPhone 프로젝트는 RoboVM 3.0.1로 Java 코드를 사전 컴파일하고 UIKit을 호출합니다. `robovm-cocoatouch`, `robovm-objc`, `robovm-bro-bridge`, `robovm-rt`와 네이티브 VM이 관련 구성 요소입니다. RoboVM의 해당 바인딩·런타임 자체는 Apache-2.0이며 포함된 표준 라이브러리에는 파일별 고지가 있습니다. Maven 소스에서 OpenJDK GPLv2 + Classpath 예외, BSD 및 MIT 고지도 확인했습니다. Apache-2.0, MIT, BSD 계열은 저작권·라이선스 고지 등 각 조건을 지키면 상업적 사용을 허용합니다. Classpath 예외가 붙은 코드는 독립 모듈과 연결할 수 있으며, 런타임 자체의 소스 배포 의무 등은 별도로 적용됩니다. 빌드 도구와 앱에 포함되는 코드는 구분해 확인해야 합니다. [고지 원문](licenses/ios) · [RoboVM 소스](https://github.com/MobiVM/robovm/tree/robovm-3.0.1) · [실제 사용한 표준 라이브러리 소스 JAR](https://repo.maven.apache.org/maven2/com/mobidevelop/robovm/robovm-rt/3.0.1/robovm-rt-3.0.1-sources.jar) · [OpenJDK 라이선스와 예외](licenses/ios/OpenJDK-GPL-2.0-with-classpath.txt)
+
+## 파일 형식 명세
 
 본 제품은 한컴의 HWP 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다. 한컴은 공개 명세를 참고해 개발한 결과물의 저작권이 개발자에게 있다고 안내하고 제품 UI·매뉴얼·도움말·소스에 출처 문구를 요구합니다. 공개 명세 원본의 저작권과 재배포 조건은 한컴에 있습니다. 앱 이름에 등장하는 형식명은 지원 파일을 식별합니다. [한컴 문서 형식 이용 조건](https://www.hancom.com/support/downloadCenter/hwpOwpml)
 

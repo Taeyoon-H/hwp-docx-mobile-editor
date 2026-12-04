@@ -1,0 +1,12 @@
+<config>
+    <executableName>MobileEditor</executableName>
+    <mainClass>io.github.taeyoonh.editor.ios.MobileEditor</mainClass>
+    <os>ios</os>
+    <target>ios</target>
+    <iosInfoPList>Info.plist.xml</iosInfoPList>
+    <forceLinkClasses>
+        <pattern>io.github.taeyoonh.editor.ios.MobileEditor$Scene</pattern>
+        <pattern>org.apache.harmony.xml.parsers.*</pattern>
+        <pattern>com.android.org.kxml2.io.*</pattern>
+    </forceLinkClasses>
+</config>
